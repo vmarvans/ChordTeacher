@@ -6,6 +6,7 @@ Parçalar burada birleştiriliyor; dedektörü değiştirmek istersek sadece bur
 
 from ayarlar import KAYIT_KLASORU, KameraAyarlari, SapTespitAyarlari
 from cekirdek.perdeler import PerdeTakipcisi
+from cekirdek.teller import TelTakipcisi
 from cekirdek.yumusatma import SapYumusatici
 from goruntu.kamera import Kamera
 from goruntu.sap_tespiti import KlasikSapDedektoru
@@ -21,6 +22,7 @@ def main():
             dedektor=KlasikSapDedektoru(sap_ayarlari),
             yumusatici=SapYumusatici(),
             perde_takipcisi=PerdeTakipcisi(),
+            tel_takipcisi=TelTakipcisi(),
             kayit_klasoru=KAYIT_KLASORU,
             duz_yukseklik=sap_ayarlari.duz_yukseklik,
         )

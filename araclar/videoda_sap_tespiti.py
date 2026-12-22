@@ -2,6 +2,7 @@
 Canlıda 'v' ile çekilen videoyu aynı işlemlerden tekrar geçirir (titreme vs. incelemek için).
 
     python -m araclar.videoda_sap_tespiti kayitlar/video_20261221_130414.avi
+    python -m araclar.videoda_sap_tespiti kayitlar/video_20261221_130414.avi --akor G
 
 Sonuçlar ciktilar/video/ içine: <ad>_sonuc.avi (solda ham, sağda yumuşatılmış)
 ve <ad>_kayit.tsv (kare kare döküm).
@@ -13,11 +14,14 @@ import os
 import cv2
 import numpy as np
 
-from arayuz.cizim import KIRMIZI, SARI, perdeleri_ciz, sap_ciz, yazi_yaz
+from arayuz.cizim import KIRMIZI, SARI, akor_ciz, perdeleri_ciz, sap_ciz, telleri_ciz, yazi_yaz
 from ayarlar import CIKTI_KLASORU, SapTespitAyarlari
+from cekirdek.akorlar import AKORLAR
 from cekirdek.perdeler import PerdeTakipcisi
+from cekirdek.teller import TelTakipcisi
 from cekirdek.yumusatma import SapYumusatici
 from goruntu.sap_tespiti import KlasikSapDedektoru
+from goruntu.tel_tespiti import tel_kesirlerini_olc
 
 SUTUNLAR = ["kare", "ham_bulundu", "ham_esik", "ham_uzunluk", "son_esik", "son_uzunluk",
             "hafiza_yasi", "aci", "eslesen_perde", "perde1_u", "perde12_u", "perspektif"]
@@ -33,7 +37,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("video")
     p.add_argument("--cikti", default=os.path.join(CIKTI_KLASORU, "video"))
+    p.add_argument("--akor", help="sağ tarafa çizilecek akor, örn. G")
     arg = p.parse_args()
+    akor = None
+    if arg.akor:
+        akor = next((a for a in AKORLAR if a.ad == arg.akor), None)
+        if akor is None:
+            raise SystemExit(f"Bilinmeyen akor: {arg.akor}  (olanlar: {', '.join(a.ad for a in AKORLAR)})")
 
     kaynak = cv2.VideoCapture(arg.video)
     if not kaynak.isOpened():
@@ -45,6 +55,7 @@ def main():
     dedektor = KlasikSapDedektoru(SapTespitAyarlari())
     yumusatici = SapYumusatici()
     perde_takipcisi = PerdeTakipcisi()
+    tel_takipcisi = TelTakipcisi()
     yazici, satirlar = None, []
     ham_esikler, son_esikler, son_uzunluklar = [], [], []
 
@@ -56,6 +67,8 @@ def main():
         ham = dedektor.bul(kare)
         son = yumusatici.guncelle(ham)
         model = perde_takipcisi.guncelle(son)
+        if ham is not None and son is not None:
+            tel_takipcisi.guncelle(tel_kesirlerini_olc(kare, son))
 
         satirlar.append([no, int(ham is not None), esik_durumu(ham),
                          f"{ham.uzunluk:.1f}" if ham else "-", esik_durumu(son),
@@ -75,6 +88,9 @@ def main():
                 sap_ciz(resim, sap)
                 if resim is sag and model is not None:
                     perdeleri_ciz(resim, sap, model)
+                    if akor is not None:
+                        telleri_ciz(resim, sap, model, tel_takipcisi.kesirler)
+                        akor_ciz(resim, sap, model, tel_takipcisi.kesirler, akor)
             yazi_yaz(resim, f"{baslik}  kare {no}  esik: {esik_durumu(sap)}", (10, 30),
                      SARI if sap is not None else KIRMIZI)
         panel = np.hstack([sol, sag])
